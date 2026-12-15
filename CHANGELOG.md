@@ -4,6 +4,8 @@ Notable changes to james, in the style of [Keep a Changelog](https://keepachange
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-15
+
 ### Added
 
 - Profiles: named sets of 1Password secrets that `james run` and `james bond` lend to an agent session for a limited time, approved with Touch ID.
