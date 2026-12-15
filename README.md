@@ -106,13 +106,14 @@ james log -f                                       # audit log; -p PROFILE, --si
 
 ## Releasing
 
-List notable changes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they land. Then, on an up-to-date `main`:
+1. List notable changes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they land.
+2. On an up-to-date `main`, run `make release VERSION=0.2.0`. It moves those notes under the version, commits and tags, all locally. A suffix, as in `0.2.0-rc.1`, makes it a prerelease.
+3. Run the `git push` it prints. The tag starts the [Release workflow](.github/workflows/release.yml), which runs CI again, builds the archive and creates the GitHub release.
+4. Run `git pull` once it finishes: unless it is a prerelease, the workflow also updates the [Homebrew tap](https://github.com/ceritium/homebrew-tap) and commits the new version of the Nix flake to `main`.
 
-```sh
-make release VERSION=0.1.0   # a suffix, as in 0.1.0-rc.1, makes it a prerelease
-```
+If GitHub has no macOS runner free for 15 minutes, it cancels the job and the workflow fails. Resume it with `gh run rerun RUN_ID --failed`.
 
-This moves those notes under the version, commits, tags and prints the `git push` that publishes. Pushing the tag runs CI again, then builds the archive, creates the GitHub release and, unless it is a prerelease, points the [Homebrew tap](https://github.com/ceritium/homebrew-tap) and the Nix flake at it. The tap needs a deploy key with write access in the `HOMEBREW_TAP_DEPLOY_KEY` secret.
+The tap needs a deploy key with write access in the `HOMEBREW_TAP_DEPLOY_KEY` secret.
 
 ## License
 
