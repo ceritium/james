@@ -35,13 +35,15 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: make dist VERSION=0.0.0
+      # Homebrew reads the version from the URL, so the local copy keeps GitHub's path.
       - name: Check that the Homebrew formula installs
         run: |
-          mkdir -p "$RUNNER_TEMP/download/v0.0.0"
-          cp dist/*.tar.gz "$RUNNER_TEMP/download/v0.0.0"
+          release=$RUNNER_TEMP/github.com/ceritium/james/releases/download/v0.0.0
+          mkdir -p "$release"
+          cp dist/*.tar.gz "$release"
           brew tap-new --no-git ceritium/check
           scripts/release-meta.sh 0.0.0 dist/SHA256SUMS formula |
-            sed "s|https://github.com/ceritium/james/releases|file://$RUNNER_TEMP|" \
+            sed "/^  url/s|https://|file://$RUNNER_TEMP/|" \
               >"$(brew --repository ceritium/check)/Formula/james.rb"
           brew style ceritium/check/james
           brew install ceritium/check/james
