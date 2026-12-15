@@ -8,11 +8,26 @@ macOS on Apple Silicon only. Requires the 1Password desktop app with **Settings 
 
 ## Install
 
+From the [latest release](https://github.com/ceritium/james/releases/latest), built for macOS 14 or later:
+
+```sh
+gh release download --repo ceritium/james
+shasum -a 256 -c SHA256SUMS
+gh attestation verify james-darwin-arm64.tar.gz --repo ceritium/james   # built by this repo's workflow
+tar -xzf james-darwin-arm64.tar.gz james
+mkdir -p ~/.local/bin && mv james ~/.local/bin/
+```
+
+Download with `gh` or `curl`, not a browser: the binary is not notarized, so Gatekeeper blocks it once a browser marks it as quarantined.
+
+From source:
+
 ```sh
 make install          # builds, signs with the hardened runtime, installs to ~/.local/bin
 # or with Nix: nix build github:ceritium/james (package.nix; the flake's nixpkgs needs sandbox = false)
-james skill-install   # teaches Claude Code to use james; --dir for other agents
 ```
+
+Then run `james skill-install` to teach Claude Code to use james (`--dir` for other agents).
 
 Run `james daemon` as a LaunchAgent with `KeepAlive`, or by hand in a terminal.
 
@@ -80,6 +95,16 @@ james log -f                                       # audit log; -p PROFILE, --si
 - Any process the agent spawns during a grant can use that profile.
 - Grants live in daemon memory; they are lost when the daemon restarts.
 - Each build has its own code signature, and the CLI refuses a daemon from another build. Keep a single install.
+
+## Releasing
+
+List notable changes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they land. Then, on an up-to-date `main`:
+
+```sh
+make release VERSION=0.1.0   # a suffix, as in 0.1.0-rc.1, makes it a prerelease
+```
+
+This moves those notes under the version, commits, tags and prints the `git push` that publishes. Pushing the tag runs CI again, then builds the archive and creates the GitHub release.
 
 ## License
 
