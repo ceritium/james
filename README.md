@@ -45,6 +45,8 @@ profiles:
       - op://Personal/GitHub SSH/private key?ssh-format=openssh
 ```
 
+To add a profile whose secrets are not in 1Password yet, run `james new-profile deploy` in a terminal. It asks for the variables without showing their values, and after Touch ID it stores them in a new 1Password item and appends the profile to the config.
+
 Profiles with `ssh_keys` set `SSH_AUTH_SOCK` to the daemon's SSH agent. The agent signs only for processes under an agent session holding a grant for that profile; to everything else it is empty. Keys never leave the daemon.
 
 ## Use
@@ -57,6 +59,7 @@ james run --secret TOKEN=op://Personal/x/token -- ./script   # one-off; prompts 
 james list                                         # active grants
 james revoke deploy                                # or --all
 james profiles
+james new-profile deploy                           # store new secrets and add a profile
 james log -f                                       # audit log; -p PROFILE, --since 2h, --json
 ```
 
@@ -66,6 +69,7 @@ james log -f                                       # audit log; -p PROFILE, --si
 - The daemon accepts only clients that are the exact same signed `james` binary, checked through the socket's audit token and code signature, not the PID.
 - A grant binds to the nearest ancestor process named in `anchors` (PID plus start time). It ends when it expires, when it is revoked, or when that agent process exits. Without an agent ancestor, every run prompts.
 - One-off `--secret` refs always prompt and are never reused.
+- james writes to 1Password only in `james new-profile`, which creates one item and always prompts. It never edits or deletes items.
 - Every approval and use is appended to `~/Library/Logs/james/audit.jsonl`, without values.
 
 ## Limits

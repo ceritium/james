@@ -3,6 +3,8 @@ package daemon
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +64,10 @@ type harness struct {
 	// lastPrompt is the latest approval request; pickTTL is the duration the fake user picks (0 = default).
 	lastPrompt approve.Prompt
 	pickTTL    time.Duration
+	// config is the file new profiles go to; created are the items stored, or createErr.
+	config    string
+	created   []provider.NewItem
+	createErr error
 }
 
 func newHarness(t *testing.T) *harness {
@@ -83,6 +89,10 @@ func newHarness(t *testing.T) *harness {
 			"github": {SSHKeys: []config.Secret{{Ref: "op://Personal/sshkey/private key"}}},
 		},
 	}
+	h.config = filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(h.config, []byte(baseConfig), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	h.s = NewServer(Deps{
 		FindAnchor: func(int, []string) (peer.Proc, bool) {
 			if h.anchor == nil {
@@ -101,7 +111,9 @@ func newHarness(t *testing.T) *harness {
 		},
 		Notify:     func(m string) { h.notified = append(h.notified, m) },
 		LoadConfig: func() (*config.Config, error) { return cfg, nil },
+		ConfigPath: h.config,
 		Registry:   reg,
+		CreateItem: h.createItem,
 		Audit:      h.audit,
 		Now:        h.clock.now,
 	})

@@ -47,10 +47,10 @@ type OnePassword struct {
 }
 
 type Profile struct {
-	TTL     Duration          `yaml:"ttl"`
-	Secrets map[string]Secret `yaml:"secrets"`
+	TTL     Duration          `yaml:"ttl,omitempty"`
+	Secrets map[string]Secret `yaml:"secrets,omitempty"`
 	// SSHKeys are private keys served through the daemon's SSH agent; they sign but never leave it.
-	SSHKeys []Secret `yaml:"ssh_keys"`
+	SSHKeys []Secret `yaml:"ssh_keys,omitempty"`
 }
 
 type Secret struct {
@@ -68,6 +68,14 @@ func (s *Secret) UnmarshalYAML(n *yaml.Node) error {
 	return n.Decode((*plain)(s))
 }
 
+func (s Secret) MarshalYAML() (any, error) {
+	if s.Account == "" {
+		return s.Ref, nil
+	}
+	type plain Secret
+	return plain(s), nil
+}
+
 type Duration time.Duration
 
 func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
@@ -78,6 +86,8 @@ func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
 	*d = Duration(v)
 	return nil
 }
+
+func (d Duration) MarshalYAML() (any, error) { return d.String(), nil }
 
 // String prints 1h instead of 1h0m0s.
 func (d Duration) String() string {
@@ -110,17 +120,25 @@ func Load(path string, parse Parser) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	c, err := decode(raw, parse)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return c, nil
+}
+
+func decode(raw []byte, parse Parser) (*Config, error) {
 	var c Config
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&c); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	if len(c.Anchors) == 0 {
 		c.Anchors = []string{"claude"}
 	}
 	if err := c.validate(parse); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		return nil, err
 	}
 	return &c, nil
 }
@@ -145,11 +163,11 @@ func (p Profile) EffectiveTTL() time.Duration {
 
 func (c *Config) validate(parse Parser) error {
 	for name, p := range c.Profiles {
-		if !profileName.MatchString(name) {
-			return fmt.Errorf("profile %q: name must match %s", name, profileName)
+		if err := ValidateProfileName(name); err != nil {
+			return err
 		}
-		if ttl := p.EffectiveTTL(); ttl < MinTTL || ttl > MaxTTL {
-			return fmt.Errorf("profile %q: ttl %s outside %s..%s", name, ttl, MinTTL, MaxTTL)
+		if err := ValidateTTL(p.EffectiveTTL()); err != nil {
+			return fmt.Errorf("profile %q: %w", name, err)
 		}
 		if len(p.Secrets) == 0 && len(p.SSHKeys) == 0 {
 			return fmt.Errorf("profile %q: no secrets or ssh_keys", name)
@@ -167,6 +185,20 @@ func (c *Config) validate(parse Parser) error {
 				return fmt.Errorf("profile %q, %s: %w", name, env, err)
 			}
 		}
+	}
+	return nil
+}
+
+func ValidateProfileName(name string) error {
+	if !profileName.MatchString(name) {
+		return fmt.Errorf("profile %q: name must match %s", name, profileName)
+	}
+	return nil
+}
+
+func ValidateTTL(ttl time.Duration) error {
+	if ttl < MinTTL || ttl > MaxTTL {
+		return fmt.Errorf("ttl %s outside %s..%s", Duration(ttl), Duration(MinTTL), Duration(MaxTTL))
 	}
 	return nil
 }

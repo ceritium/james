@@ -32,7 +32,7 @@ func logCmd(args []string) error {
 	var f logFilter
 	fs.StringVar(&f.profile, "p", "", "only this profile")
 	fs.StringVar(&f.profile, "profile", "", "only this profile")
-	fs.StringVar(&f.event, "event", "", "only this event (approved, denied, used, ssh-sign, revoked, error)")
+	fs.StringVar(&f.event, "event", "", "only this event (approved, denied, used, ssh-sign, created, revoked, error)")
 	since := fs.Duration("since", 0, "only events newer than this, e.g. 2h")
 	follow := fs.Bool("f", false, "keep printing new events")
 	asJSON := fs.Bool("json", false, "print raw JSON lines")

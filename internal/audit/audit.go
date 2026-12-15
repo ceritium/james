@@ -14,7 +14,7 @@ import (
 
 type Event struct {
 	Time    time.Time `json:"time"`
-	Event   string    `json:"event"` // approved, denied, used, ssh-sign, revoked, error
+	Event   string    `json:"event"` // approved, denied, used, ssh-sign, created, revoked, error
 	Profile string    `json:"profile,omitempty"`
 	Refs    []string  `json:"refs,omitempty"`
 	Env     []string  `json:"env,omitempty"`

@@ -20,11 +20,13 @@ const Scheme = "op"
 
 var ErrNoAccount = errors.New("1Password account is required: set it on the reference or as the provider default")
 
-type secretsAPI interface {
+type clientAPI interface {
 	Resolve(ctx context.Context, secretReference string) (string, error)
+	ListVaults(ctx context.Context) ([]onepassword.VaultOverview, error)
+	CreateItem(ctx context.Context, params onepassword.ItemCreateParams) (onepassword.Item, error)
 }
 
-type clientFactory func(ctx context.Context, account string) (secretsAPI, error)
+type clientFactory func(ctx context.Context, account string) (clientAPI, error)
 
 type Options struct {
 	// DefaultAccount is used when a reference names no account.
@@ -38,7 +40,7 @@ type Provider struct {
 
 	mu             sync.Mutex
 	defaultAccount string
-	clients        map[string]secretsAPI
+	clients        map[string]clientAPI
 }
 
 var _ provider.Provider = (*Provider)(nil)
@@ -46,7 +48,7 @@ var _ provider.Provider = (*Provider)(nil)
 func New(opts Options) *Provider {
 	name := cmpOr(opts.IntegrationName, "james")
 	version := cmpOr(opts.IntegrationVersion, "dev")
-	return newWithFactory(opts.DefaultAccount, func(ctx context.Context, account string) (secretsAPI, error) {
+	return newWithFactory(opts.DefaultAccount, func(ctx context.Context, account string) (clientAPI, error) {
 		client, err := onepassword.NewClient(ctx,
 			onepassword.WithDesktopAppIntegration(account),
 			onepassword.WithIntegrationInfo(name, version),
@@ -54,7 +56,7 @@ func New(opts Options) *Provider {
 		if err != nil {
 			return nil, err
 		}
-		return clientSecrets{client: client}, nil
+		return sdkClient{client: client}, nil
 	})
 }
 
@@ -62,7 +64,7 @@ func newWithFactory(defaultAccount string, f clientFactory) *Provider {
 	return &Provider{
 		defaultAccount: strings.TrimSpace(defaultAccount),
 		newClient:      f,
-		clients:        map[string]secretsAPI{},
+		clients:        map[string]clientAPI{},
 	}
 }
 
@@ -94,40 +96,51 @@ func (p *Provider) Resolve(ctx context.Context, ref provider.Ref) (secret.Value,
 	if err := p.Validate(ref); err != nil {
 		return secret.Value{}, err
 	}
-	// The SDK client is not documented as safe for concurrent use.
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	account := cmpOr(ref.Account, p.defaultAccount)
-	if account == "" {
-		return secret.Value{}, ErrNoAccount
-	}
-
-	value, err := p.resolveLocked(ctx, account, ref)
-	if err != nil && strings.Contains(err.Error(), "invalid client id") {
-		// The desktop app can drop the session behind a cached client; only a new client recovers.
-		delete(p.clients, account)
-		value, err = p.resolveLocked(ctx, account, ref)
-	}
-	if err != nil {
-		if strings.Contains(err.Error(), "no vault matched") {
+	var value string
+	err := p.withClient(ctx, ref.Account, func(c clientAPI) (err error) {
+		value, err = c.Resolve(ctx, ref.String())
+		if err != nil && strings.Contains(err.Error(), "no vault matched") {
 			// Seen with vaults op resolves by name but the SDK does not, such as a business account's Employee vault.
-			return secret.Value{}, fmt.Errorf("1Password account %q: %w (try the vault ID instead of its name)", account, err)
+			return fmt.Errorf("%w (try the vault ID instead of its name)", err)
 		}
-		return secret.Value{}, fmt.Errorf("1Password account %q: %w", account, err)
+		return err
+	})
+	if err != nil {
+		return secret.Value{}, err
 	}
 	return secret.FromString(value), nil
 }
 
-func (p *Provider) resolveLocked(ctx context.Context, account string, ref provider.Ref) (string, error) {
-	client, err := p.clientLocked(ctx, account)
-	if err != nil {
-		return "", err
+// withClient calls fn with the account's client. fn runs again if that client's session was gone.
+func (p *Provider) withClient(ctx context.Context, account string, fn func(clientAPI) error) error {
+	// The SDK client is not documented as safe for concurrent use.
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	account = cmpOr(account, p.defaultAccount)
+	if account == "" {
+		return ErrNoAccount
 	}
-	return client.Resolve(ctx, ref.String())
+	try := func() error {
+		c, err := p.clientLocked(ctx, account)
+		if err != nil {
+			return err
+		}
+		return fn(c)
+	}
+	err := try()
+	if err != nil && strings.Contains(err.Error(), "invalid client id") {
+		// The desktop app can drop the session behind a cached client; only a new client recovers.
+		delete(p.clients, account)
+		err = try()
+	}
+	if err != nil {
+		return fmt.Errorf("1Password account %q: %w", account, err)
+	}
+	return nil
 }
 
-func (p *Provider) clientLocked(ctx context.Context, account string) (secretsAPI, error) {
+func (p *Provider) clientLocked(ctx context.Context, account string) (clientAPI, error) {
 	if c, ok := p.clients[account]; ok {
 		return c, nil
 	}
@@ -139,13 +152,21 @@ func (p *Provider) clientLocked(ctx context.Context, account string) (secretsAPI
 	return c, nil
 }
 
-// clientSecrets keeps the *Client reachable: the SDK releases its client ID in a finalizer.
-type clientSecrets struct {
+// sdkClient keeps the *Client reachable: the SDK releases its client ID in a finalizer.
+type sdkClient struct {
 	client *onepassword.Client
 }
 
-func (c clientSecrets) Resolve(ctx context.Context, ref string) (string, error) {
+func (c sdkClient) Resolve(ctx context.Context, ref string) (string, error) {
 	return c.client.Secrets().Resolve(ctx, ref)
+}
+
+func (c sdkClient) ListVaults(ctx context.Context) ([]onepassword.VaultOverview, error) {
+	return c.client.Vaults().List(ctx)
+}
+
+func (c sdkClient) CreateItem(ctx context.Context, params onepassword.ItemCreateParams) (onepassword.Item, error) {
+	return c.client.Items().Create(ctx, params)
 }
 
 func cmpOr(a, b string) string {
