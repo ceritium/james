@@ -34,9 +34,23 @@ jobs:
           fi
       - run: go vet ./...
       - run: go test ./...
-      - run: make dist
+      - run: make dist VERSION=0.0.0
+      # Homebrew reads the version from the URL, so the local copy keeps GitHub's path.
+      - name: Check that the Homebrew formula installs
+        run: |
+          release=$RUNNER_TEMP/github.com/ceritium/james/releases/download/v0.0.0
+          mkdir -p "$release"
+          cp dist/*.tar.gz "$release"
+          brew tap-new --no-git ceritium/check
+          scripts/release-meta.sh 0.0.0 dist/SHA256SUMS formula |
+            sed "/^  url/s|https://|file://$RUNNER_TEMP/|" \
+              >"$(brew --repository ceritium/check)/Formula/james.rb"
+          brew style ceritium/check/james
+          brew install ceritium/check/james
+          brew test ceritium/check/james
+          cmp bin/james "$(brew --prefix)/bin/james"
 
-  # Catches a go.mod change without a new vendorHash in package.nix.
+  # Catches a go.mod change without a new vendorHash in nix/source.nix.
   nix:
     runs-on: macos-15
     timeout-minutes: 30
@@ -45,5 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-      - run: nix build --print-build-logs
+      - run: nix build .#source --print-build-logs
+      - run: ./result/bin/james version
+      - run: nix build .#default --print-build-logs
       - run: ./result/bin/james version

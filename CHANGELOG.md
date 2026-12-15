@@ -4,6 +4,14 @@ Notable changes to james, in the style of [Keep a Changelog](https://keepachange
 
 ## Unreleased
 
+### Added
+
+- A Homebrew formula: `brew install ceritium/tap/james`.
+
+### Changed
+
+- The Nix flake installs the release binary; `.#source` builds from source.
+
 ## 0.1.0 - 2026-12-15
 
 ### Added

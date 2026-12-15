@@ -10,8 +10,11 @@
       pkgs = nixpkgs.legacyPackages.${system};
     in
     {
-      packages.${system}.default = pkgs.callPackage ./package.nix {
-        version = self.shortRev or self.dirtyShortRev or "dev";
+      packages.${system} = {
+        default = pkgs.callPackage ./nix/release.nix { };
+        source = pkgs.callPackage ./nix/source.nix {
+          version = self.shortRev or self.dirtyShortRev or "dev";
+        };
       };
     };
 }

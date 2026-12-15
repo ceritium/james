@@ -8,7 +8,16 @@ macOS on Apple Silicon only. Requires the 1Password desktop app with **Settings 
 
 ## Install
 
-From the [latest release](https://github.com/ceritium/james/releases/latest), built for macOS 14 or later:
+On macOS 14 or later, with Homebrew:
+
+```sh
+brew install ceritium/tap/james
+brew services start james
+```
+
+With Nix, `nix profile add github:ceritium/james` installs the same release binary, and `.#source` builds it instead (needs `sandbox = false` to sign it). Follow `main`, not a tag: the flake at a tag still names the previous release.
+
+By hand, from the [latest release](https://github.com/ceritium/james/releases/latest):
 
 ```sh
 gh release download --repo ceritium/james
@@ -24,12 +33,11 @@ From source:
 
 ```sh
 make install          # builds, signs with the hardened runtime, installs to ~/.local/bin
-# or with Nix: nix build github:ceritium/james (package.nix; the flake's nixpkgs needs sandbox = false)
 ```
 
 Then run `james skill-install` to teach Claude Code to use james (`--dir` for other agents).
 
-Run `james daemon` as a LaunchAgent with `KeepAlive`, or by hand in a terminal.
+Without Homebrew's service, run `james daemon` as a LaunchAgent with `KeepAlive`, or by hand in a terminal. It exits when an upgrade replaces its binary, and launchd starts the new one.
 
 ## Configure
 
@@ -104,7 +112,7 @@ List notable changes under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) as they 
 make release VERSION=0.1.0   # a suffix, as in 0.1.0-rc.1, makes it a prerelease
 ```
 
-This moves those notes under the version, commits, tags and prints the `git push` that publishes. Pushing the tag runs CI again, then builds the archive and creates the GitHub release.
+This moves those notes under the version, commits, tags and prints the `git push` that publishes. Pushing the tag runs CI again, then builds the archive, creates the GitHub release and, unless it is a prerelease, points the [Homebrew tap](https://github.com/ceritium/homebrew-tap) and the Nix flake at it. The tap needs a deploy key with write access in the `HOMEBREW_TAP_DEPLOY_KEY` secret.
 
 ## License
 
