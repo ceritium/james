@@ -39,6 +39,8 @@ Usage:
   james log [-n N] [-p PROFILE] [--event E] [--since DUR] [-f] [--json]
                                            audit log of approvals and uses
   james profiles                           profiles in ` + "~/.config/james/config.yaml" + `
+  james new-profile [PROFILE] [--account A]
+                                           store new secrets in 1Password and add a profile for them
   james skill-install [--dir DIR]          install the agent skill (default ~/.claude/skills)
   james daemon                             run the daemon in the foreground
 `
@@ -62,6 +64,8 @@ func main() {
 		err = logCmd(args)
 	case "profiles":
 		err = profiles()
+	case "new-profile":
+		err = newProfile(args)
 	case "daemon":
 		err = daemon.Run(version)
 	case "skill-install":

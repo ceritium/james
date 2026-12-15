@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 
+	onepassword "github.com/1password/onepassword-sdk-go"
+
 	"github.com/ceritium/james/internal/provider"
 )
 
@@ -12,6 +14,20 @@ type fakeClient struct {
 	account string
 	refs    []string
 	invalid bool
+	vaults  []onepassword.VaultOverview
+	items   []onepassword.ItemCreateParams
+}
+
+func (f *fakeClient) ListVaults(context.Context) ([]onepassword.VaultOverview, error) {
+	if f.invalid {
+		return nil, errors.New("invalid client id")
+	}
+	return f.vaults, nil
+}
+
+func (f *fakeClient) CreateItem(_ context.Context, p onepassword.ItemCreateParams) (onepassword.Item, error) {
+	f.items = append(f.items, p)
+	return onepassword.Item{ID: "item1", VaultID: p.VaultID}, nil
 }
 
 func (f *fakeClient) Resolve(_ context.Context, ref string) (string, error) {
@@ -26,14 +42,15 @@ type factory struct {
 	clients        map[string]*fakeClient
 	created        int
 	invalidClients int
+	vaults         []onepassword.VaultOverview
 }
 
-func (f *factory) new(_ context.Context, account string) (secretsAPI, error) {
+func (f *factory) new(_ context.Context, account string) (clientAPI, error) {
 	f.created++
 	if account == "broken" {
 		return nil, errors.New("desktop app locked")
 	}
-	c := &fakeClient{account: account, invalid: f.invalidClients > 0}
+	c := &fakeClient{account: account, invalid: f.invalidClients > 0, vaults: f.vaults}
 	if c.invalid {
 		f.invalidClients--
 	}

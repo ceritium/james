@@ -38,7 +38,10 @@ type Deps struct {
 	Approve    func(approve.Prompt) (time.Duration, error)
 	Notify     func(msg string)
 	LoadConfig func() (*config.Config, error)
+	ConfigPath string
 	Registry   *provider.Registry
+	// CreateItem stores a new secret item and returns a reference to each field.
+	CreateItem func(context.Context, provider.NewItem) (map[string]string, error)
 	Audit      Auditor
 	Now        func() time.Time
 
@@ -115,6 +118,8 @@ func (s *Server) Dispatch(ctx context.Context, pid int, req protocol.Request) pr
 		resp, err = s.bond(pid, req)
 	case protocol.OpRun:
 		resp, err = s.run(ctx, pid, req)
+	case protocol.OpNewProfile:
+		resp, err = s.newProfile(ctx, pid, req)
 	default:
 		err = fmt.Errorf("unknown op %q", req.Op)
 	}
@@ -476,7 +481,7 @@ func refStrings(refs map[string]provider.Ref) []string {
 	return out
 }
 
-func formatTTL(d time.Duration) string { return approve.FormatDuration(d) }
+func formatTTL(d time.Duration) string { return config.Duration(d).String() }
 
 func shorten(s string, n int) string {
 	if r := []rune(s); len(r) > n {

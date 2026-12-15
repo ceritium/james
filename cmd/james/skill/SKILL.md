@@ -24,7 +24,7 @@ Each `james run` covers one command. Variables do not persist in your shell, so 
 ## Rules
 
 - Never use `op`, read `.env` files or keychains, or ask the user to paste a secret.
-- No profile fits? Tell the user which variables are needed and for what, so they can add a profile to `~/.config/james/config.yaml`. Edit that file only when the user asks you to; then check it with `james profiles` and a run that confirms every variable arrives.
+- No profile fits? Tell the user which variables are needed and for what, and suggest they run `james new-profile <name>` in a terminal window: it asks for the values, stores them in 1Password and adds the profile. Don't run it yourself; it needs the user's terminal. If the secrets are already in 1Password, the user can add a profile to `~/.config/james/config.yaml` instead. Edit that file only when the user asks you to; then check it with `james profiles` and a run that confirms every variable arrives.
 - `james run --secret VAR=op://... -- <command>` is for one-off refs the user names explicitly. Don't use it otherwise.
 - Never print, log, or write a secret value, and don't echo the variables to check them. To confirm values arrived, check only that they are non-empty:
   ```sh

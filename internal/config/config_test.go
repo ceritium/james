@@ -88,3 +88,18 @@ func TestLoadRejectsWritableByOthers(t *testing.T) {
 		t.Fatalf("error = %v", err)
 	}
 }
+
+func TestDurationString(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		10 * time.Minute: "10m",
+		30 * time.Minute: "30m",
+		90 * time.Second: "1m30s",
+		time.Hour:        "1h",
+		80 * time.Minute: "1h20m",
+		20 * time.Hour:   "20h",
+	} {
+		if got := Duration(d).String(); got != want {
+			t.Errorf("Duration(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

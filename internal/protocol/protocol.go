@@ -12,11 +12,12 @@ import (
 const MaxMessage = 1 << 20
 
 const (
-	OpPing   = "ping"
-	OpBond   = "bond"
-	OpRun    = "run"
-	OpList   = "list"
-	OpRevoke = "revoke"
+	OpPing       = "ping"
+	OpBond       = "bond"
+	OpRun        = "run"
+	OpList       = "list"
+	OpRevoke     = "revoke"
+	OpNewProfile = "new-profile"
 )
 
 type Request struct {
@@ -29,6 +30,16 @@ type Request struct {
 	Command []string          `json:"command,omitempty"`
 	Cwd     string            `json:"cwd,omitempty"`
 	All     bool              `json:"all,omitempty"`
+	// NewProfile goes with OpNewProfile; Profile and Account say its name and where to store it.
+	NewProfile *NewProfile `json:"new_profile,omitempty"`
+}
+
+// NewProfile holds plaintext secrets: never log it.
+type NewProfile struct {
+	Vault  string            `json:"vault,omitempty"` // empty means the personal vault
+	Title  string            `json:"title"`
+	TTL    time.Duration     `json:"ttl"`
+	Values map[string]string `json:"values"` // env → value
 }
 
 type Response struct {

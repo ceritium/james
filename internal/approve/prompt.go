@@ -2,8 +2,9 @@ package approve
 
 import (
 	"encoding/json"
-	"strings"
 	"time"
+
+	"github.com/ceritium/james/internal/config"
 )
 
 // Prompt describes one approval request.
@@ -26,12 +27,6 @@ type Row struct {
 	Mono  bool   `json:"mono,omitempty"`
 }
 
-// FormatDuration prints 1h instead of 1h0m0s.
-func FormatDuration(d time.Duration) string {
-	s := strings.TrimSuffix(d.String(), "0s")
-	return strings.TrimSuffix(s, "0m")
-}
-
 // dialogJSON is what the AppKit dialog reads.
 func dialogJSON(p Prompt) ([]byte, error) {
 	ui := struct {
@@ -41,7 +36,7 @@ func dialogJSON(p Prompt) ([]byte, error) {
 		TTLIndex int      `json:"ttl_index"`
 	}{Prompt: p}
 	for i, d := range p.TTLs {
-		ui.TTLs = append(ui.TTLs, FormatDuration(d))
+		ui.TTLs = append(ui.TTLs, config.Duration(d).String())
 		if d == p.TTL {
 			ui.TTLIndex = i
 		}

@@ -49,6 +49,14 @@ type Provider interface {
 	Resolve(ctx context.Context, ref Ref) (secret.Value, error)
 }
 
+// NewItem is a secret item to create, with one concealed field per name.
+type NewItem struct {
+	Account string
+	Vault   string // title or ID; empty means the account's personal vault
+	Title   string
+	Fields  map[string]secret.Value
+}
+
 type Registry struct {
 	providers map[string]Provider
 }
