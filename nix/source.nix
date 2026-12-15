@@ -9,12 +9,12 @@ buildGoModule {
   pname = "james";
   inherit version;
   src = lib.fileset.toSource {
-    root = ./.;
+    root = ../.;
     fileset = lib.fileset.unions [
-      ./go.mod
-      ./go.sum
-      ./cmd
-      ./internal
+      ../go.mod
+      ../go.sum
+      ../cmd
+      ../internal
     ];
   };
   vendorHash = "sha256-o7tDxmn4fwyI7ZGxDbLF5HnGMP4JQmzeojw0qG5z8Uw=";
@@ -38,7 +38,7 @@ buildGoModule {
   # signs with, cannot set it, so this needs the system codesign (sandbox off).
   postFixup = ''
     /usr/bin/codesign --force --sign - --options runtime \
-      --entitlements ${./cmd/james/entitlements.plist} $out/bin/james
+      --entitlements ${../cmd/james/entitlements.plist} $out/bin/james
   '';
 
   meta = {

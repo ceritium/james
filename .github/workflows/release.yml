@@ -63,3 +63,61 @@ jobs:
           scripts/changelog.sh "${GITHUB_REF_NAME#v}" >"$RUNNER_TEMP/notes.md"
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --prerelease="$prerelease"
+
+  homebrew:
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update the tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir dist
+          (umask 077 && printf '%s\n' "$DEPLOY_KEY" >"$RUNNER_TEMP/tap_key")
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' >"$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $RUNNER_TEMP/tap_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+          git clone --depth 1 git@github.com:ceritium/homebrew-tap.git "$RUNNER_TEMP/tap"
+          scripts/release-meta.sh "$version" dist/SHA256SUMS formula >"$RUNNER_TEMP/tap/Formula/james.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/james.rb
+          git diff --cached --quiet || git commit --message "james $version"
+          git push origin HEAD:main
+
+  # The hash exists only after the release, so the flake on main names it, not the one at the tag.
+  nix:
+    needs: publish
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: macos-15
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Update the flake
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir dist
+          scripts/release-meta.sh "$version" dist/SHA256SUMS nix >nix/release.json
+          nix build .#default --print-build-logs
+          [[ $(./result/bin/james version) == "$version" ]]
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nix/release.json
+          git diff --cached --quiet || git commit --message "Point the Nix flake at $version"
+          git push origin HEAD:main
