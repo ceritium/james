@@ -476,7 +476,7 @@ func refStrings(refs map[string]provider.Ref) []string {
 	return out
 }
 
-func formatTTL(d time.Duration) string { return approve.FormatDuration(d) }
+func formatTTL(d time.Duration) string { return config.Duration(d).String() }
 
 func shorten(s string, n int) string {
 	if r := []rune(s); len(r) > n {
