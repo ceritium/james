@@ -14,9 +14,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # One job, because macOS runners are scarce and every job waits for its own.
   test:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,16 +50,8 @@ jobs:
           brew install ceritium/check/james
           brew test ceritium/check/james
           cmp bin/james "$(brew --prefix)/bin/james"
-
-  # Catches a go.mod change without a new vendorHash in nix/source.nix.
-  nix:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      # Catches a go.mod change without a new vendorHash in nix/source.nix.
       - run: nix build .#source --print-build-logs
       - run: ./result/bin/james version
       - run: nix build .#default --print-build-logs

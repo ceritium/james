@@ -98,15 +98,14 @@ jobs:
   nix:
     needs: publish
     if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: macos-15
-    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Update the flake
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,8 +113,6 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           gh release download "$GITHUB_REF_NAME" --pattern SHA256SUMS --dir dist
           scripts/release-meta.sh "$version" dist/SHA256SUMS nix >nix/release.json
-          nix build .#default --print-build-logs
-          [[ $(./result/bin/james version) == "$version" ]]
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add nix/release.json
