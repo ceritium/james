@@ -1,0 +1,36 @@
+name: Retry
+
+# Never check out or run code from the run here: it may come from a fork, and this token can write.
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    # A run that someone or a newer push cancelled ends as "cancelled", not "failure".
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 8 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Rerun the jobs that never got a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          failed=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            [.jobs[]
+              | select(.conclusion != "success" and .conclusion != "skipped")
+              | select(.conclusion != "cancelled" or (.steps | length) > 0)
+              | .name] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "Not retrying, these jobs ran and failed: $failed"
+            exit 0
+          fi
+          gh run rerun "$RUN_ID" --failed

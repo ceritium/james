@@ -111,7 +111,7 @@ james log -f                                       # audit log; -p PROFILE, --si
 3. Run the `git push` it prints. The tag starts the [Release workflow](.github/workflows/release.yml), which runs CI again, builds the archive and creates the GitHub release.
 4. Run `git pull` once it finishes: unless it is a prerelease, the workflow also updates the [Homebrew tap](https://github.com/ceritium/homebrew-tap) and commits the new version of the Nix flake to `main`.
 
-If GitHub has no macOS runner free for 15 minutes, it cancels the job and the workflow fails. Resume it with `gh run rerun RUN_ID --failed`.
+If GitHub has no macOS runner free for 15 minutes, it cancels the job and the workflow fails. The [Retry workflow](.github/workflows/retry.yml) resumes it, up to 8 attempts in all; after that, run `gh run rerun RUN_ID --failed`.
 
 The tap needs a deploy key with write access in the `HOMEBREW_TAP_DEPLOY_KEY` secret.
 
